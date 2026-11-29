@@ -125,11 +125,8 @@ extension TokenGenerator {
         let globalIDsArray = MLXArray(head.globalIDs.map { Int32($0) })
 
         var currentLogits = combine(conditional: conditional, unconditional: unconditional, cfgScale: cfgScale)
-        // Opt-in compiled single-token step (dispatch-bound decode); nil keeps the plain path.
-        let stepper: CompiledDecodeStep? = YuE2ExecutionPolicy.compiledDecode ? CompiledDecodeStep(model: model) : nil
         func decodeStep(_ tokenInput: MLXArray, _ stepCache: KVCache) -> MLXArray {
-            if let stepper { return stepper.forward(tokens: tokenInput, cache: stepCache) }
-            return model.model.forwardAR(tokens: tokenInput, cache: stepCache)
+            model.model.forwardAR(tokens: tokenInput, cache: stepCache)
         }
         var key = MLXRandom.key(seed)
         var history: [Int] = []

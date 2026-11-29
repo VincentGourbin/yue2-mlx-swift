@@ -21,7 +21,7 @@ GPU clock state moves a result by up to 10×. A timing is only valid if:
 
 `Scripts/bench-references.sh` applies all of this to the seven references (`QUALITY=draft` for drafts; it waits for Time Machine and for any process above half a core); `Scripts/bench-song.sh` does the A/B/B/A on a short song.
 
-## 3. Reference results (M3 Max 96 GB, macOS 27, mlx-swift 0.31.6)
+## 3. Reference results (M3 Max 96 GB, macOS 27, mlx-swift 0.31.6; 0.33.0 since 1.14.0 measures the same, ±1 %)
 
 ### The seven configurations, 70 s song (26 November 2026)
 

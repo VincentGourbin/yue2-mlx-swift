@@ -69,11 +69,6 @@ public enum YuE2ExecutionPolicy {
         case dequantized
     }
 
-    /// Single-token AR steps through `CompiledDecodeStep` (per-layer fused graphs) instead of
-    /// the op-by-op forward. Default off; `YUE2_COMPILED_DECODE=1` or `--compiled-decode`.
-    nonisolated(unsafe) public static var compiledDecode: Bool =
-        ProcessInfo.processInfo.environment["YUE2_COMPILED_DECODE"] == "1"
-
     /// Submits step t+1's AR forward as soon as it is built, before the host reads step t's
     /// token, so the GPU does not wait for the host between two steps (−8 to −12 % per token on
     /// an M3 Max). Same graph, same order: tokens and cache are bit-identical. Always on; internal

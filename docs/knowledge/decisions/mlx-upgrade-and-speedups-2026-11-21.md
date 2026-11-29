@@ -131,6 +131,22 @@ Données : `.local-runs/bench.noindex/mlx033-ab/results.tsv` (local).
 Son intérêt reste la robustesse (#3523, #461) et la suite (#4746 quand une version le portera). Les chansons à
 graine fixe changent (plan ABC) : à repasser sur le banc des reprises 4 bits avant toute publication.
 
+### M-2 bis : adoptée en 1.14.0 (2026-11-29)
+Même chanson et même protocole, avec le pipeline profond de la 1.13.0 et le décodage compilé retiré (seul code
+qui ne compilait plus). Données : `.local-runs/bench.noindex/mlx033-v2/` (local). Deux passages écartés :
+`mediaanalysisd` à 174 % (4bit-lean A1) et le simulateur de PocketAnthem à 469 % (8bit-lean B2).
+
+| profil | sémantique tok/s A → B | NAR s A → B | pic Go A → B |
+|---|---|---|---|
+| 4bit-lean | 182,5 → 180,2 / 181,6 | 28,3 → 28,5 / 29,3 | 3,50 → 3,49 / 3,38 |
+| 8bit-lean | 123,2 / 125,5 → 124,9 | 29,9 / 28,9 → 28,6 | 4,15 → 4,11 |
+| 16bit-fast | 77,5 / 78,6 → 78,1 / 78,5 | 26,4 / 26,1 → 25,3 / 25,5 | 11,4 → 11,4 |
+
+Suite complète verte en 0.33.0 (247 tests). Écoute sur la reprise Q17 a (graines 110461-110464, `--draft`,
+Whisper medium) : couplet gardé 3/4 en `8bit-lean` (0.31.6 : 4/4 ; la graine 110463 part sur le refrain) et
+3/4 en `4bit-lean` (0.31.6 : 0/4 nettement ; la graine 110464 boucle). D'autres tirages, pas de tendance
+lisible sur 4 graines. Vincent a publié sur ces chiffres. Reste #521 à vérifier sur l'iPhone.
+
 ### M-4 : AB2 contre midpoint (même plan, mêmes jetons, bf16, binaire `nar-ab2`)
 Référence : midpoint 64 pas (128 évaluations). Écart relatif RMS des latents, cosinus, et écart moyen du
 log-spectre (fenêtre 4 096, en dB) de l'audio. `.local-runs/bench.noindex/ab2-listen-city/`.

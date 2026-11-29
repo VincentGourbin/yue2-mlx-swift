@@ -17,7 +17,7 @@ let package = Package(
     ],
     dependencies: [
         // Pinned exact: mlx-swift has broken API in patch releases before; bump deliberately.
-        .package(url: "https://github.com/ml-explore/mlx-swift", exact: "0.31.6"),
+        .package(url: "https://github.com/ml-explore/mlx-swift", exact: "0.33.0"),
         .package(url: "https://github.com/huggingface/swift-transformers", from: "1.3.3"),  // Tokenizers only
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.8.2"),
         .package(url: "https://github.com/VincentGourbin/swift-mlx-profiler", from: "1.5.0"),

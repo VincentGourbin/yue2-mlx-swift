@@ -20,7 +20,6 @@ public struct YuE2ReferenceProfile: Sendable, Identifiable, Equatable {
     public let quantizeHead: Bool
     public let precision: YuE2ComputePrecision
     public let narCompute: YuE2ExecutionPolicy.NARCompute
-    public let compiledDecode: Bool
     public let vaePrecision: VAEPrecision
     public let vaeCoreFrames: Int
     public let releaseWeightsBetweenStages: Bool
@@ -36,13 +35,13 @@ public struct YuE2ReferenceProfile: Sendable, Identifiable, Equatable {
 
     public init(
         bits: Bits, kind: Kind, quant: YuE2Quantization, quantizeHead: Bool, precision: YuE2ComputePrecision,
-        narCompute: YuE2ExecutionPolicy.NARCompute, compiledDecode: Bool, vaePrecision: VAEPrecision,
+        narCompute: YuE2ExecutionPolicy.NARCompute, vaePrecision: VAEPrecision,
         vaeCoreFrames: Int, releaseWeightsBetweenStages: Bool, memoryProfile: YuE2MemoryManager.Profile,
         odeSteps: Int?, odeMethod: ODEMethod = .midpoint, mobileLimitsMB: (cache: Int, limit: Int)? = nil,
         summary: String
     ) {
         self.bits = bits; self.kind = kind; self.quant = quant; self.quantizeHead = quantizeHead
-        self.precision = precision; self.narCompute = narCompute; self.compiledDecode = compiledDecode
+        self.precision = precision; self.narCompute = narCompute
         self.vaePrecision = vaePrecision; self.vaeCoreFrames = vaeCoreFrames
         self.releaseWeightsBetweenStages = releaseWeightsBetweenStages; self.memoryProfile = memoryProfile
         self.odeSteps = odeSteps; self.odeMethod = odeMethod; self.mobileLimitsMB = mobileLimitsMB; self.summary = summary
@@ -56,13 +55,12 @@ public struct YuE2ReferenceProfile: Sendable, Identifiable, Equatable {
     /// `nil` for the bf16 checkpoint.
     public var pack: YuE2Pack? { YuE2Pack.matching(quant, quantizeHead: quantizeHead) }
 
-    /// Applies the process-wide knobs (memory profile, NAR compute, compiled decode). The
+    /// Applies the process-wide knobs (memory profile, NAR compute). The
     /// per-call ones (`quant`, `precision`, VAE, residency, ODE steps) are read by the caller.
     public func applyGlobalPolicy() {
         YuE2MemoryManager.profile = memoryProfile
         YuE2MemoryManager.mobileLimitsOverrideMB = mobileLimitsMB
         YuE2ExecutionPolicy.narCompute = narCompute
-        YuE2ExecutionPolicy.compiledDecode = compiledDecode
     }
 
     /// How much of the NAR solve to pay for. `.full` is the profile's schedule; `.draft` is AB2 at
@@ -110,38 +108,38 @@ public struct YuE2ReferenceProfile: Sendable, Identifiable, Equatable {
     public static let all: [YuE2ReferenceProfile] = [
         YuE2ReferenceProfile(
             bits: .four, kind: .fast, quant: .int4Mixed, quantizeHead: true, precision: .bf16,
-            narCompute: .dequantized, compiledDecode: false, vaePrecision: .fp16, vaeCoreFrames: 640,
+            narCompute: .dequantized, vaePrecision: .fp16, vaeCoreFrames: 640,
             releaseWeightsBetweenStages: false, memoryProfile: .mac, odeSteps: nil, odeMethod: .ab2,
             summary: "int4-mixed-head pack (2.5 GB), everything resident, NAR dequantized to bf16 for the solve"),
         YuE2ReferenceProfile(
             bits: .four, kind: .lean, quant: .int4Mixed, quantizeHead: true, precision: .fp16,
-            narCompute: .packed, compiledDecode: false, vaePrecision: .fp16, vaeCoreFrames: 256,
+            narCompute: .packed, vaePrecision: .fp16, vaeCoreFrames: 256,
             releaseWeightsBetweenStages: true, memoryProfile: .mobile, odeSteps: nil, odeMethod: .ab2,
             summary: "int4-mixed-head pack, stage-scoped residency, packed NAR, fp16, VAE tile 256, mobile limits — the smallest download for an 8 GB iPhone"),
         YuE2ReferenceProfile(
             bits: .four, kind: .tiny, quant: .int4Mixed, quantizeHead: true, precision: .fp16,
-            narCompute: .packed, compiledDecode: false, vaePrecision: .fp16, vaeCoreFrames: 64,
+            narCompute: .packed, vaePrecision: .fp16, vaeCoreFrames: 64,
             releaseWeightsBetweenStages: true, memoryProfile: .mobile, odeSteps: nil, odeMethod: .ab2,
             mobileLimitsMB: (cache: 256, limit: 3072),
             summary: "int4-mixed-head pack, 4bit-lean plus a 64-frame VAE tile and a 256 MB cache: ≈ 2.5 GB peak for ≈ +2 % time, same audio — the most constrained devices"),
         YuE2ReferenceProfile(
             bits: .eight, kind: .fast, quant: .qint8All, quantizeHead: true, precision: .bf16,
-            narCompute: .dequantized, compiledDecode: false, vaePrecision: .fp16, vaeCoreFrames: 640,
+            narCompute: .dequantized, vaePrecision: .fp16, vaeCoreFrames: 640,
             releaseWeightsBetweenStages: false, memoryProfile: .mac, odeSteps: nil, odeMethod: .ab2,
             summary: "qint8-all-head pack (3.5 GB), everything resident, NAR dequantized to bf16"),
         YuE2ReferenceProfile(
             bits: .eight, kind: .lean, quant: .qint8All, quantizeHead: true, precision: .fp16,
-            narCompute: .packed, compiledDecode: false, vaePrecision: .fp16, vaeCoreFrames: 256,
+            narCompute: .packed, vaePrecision: .fp16, vaeCoreFrames: 256,
             releaseWeightsBetweenStages: true, memoryProfile: .mobile, odeSteps: nil, odeMethod: .ab2,
             summary: "qint8-all-head pack, stage-scoped residency, packed NAR, fp16, VAE tile 256, mobile limits — the iPhone profile (3.3-3.4 GB on an iPhone 15 Pro Max)"),
         YuE2ReferenceProfile(
             bits: .sixteen, kind: .fast, quant: .none, quantizeHead: false, precision: .bf16,
-            narCompute: .packed, compiledDecode: false, vaePrecision: .fp16, vaeCoreFrames: 640,
+            narCompute: .packed, vaePrecision: .fp16, vaeCoreFrames: 640,
             releaseWeightsBetweenStages: false, memoryProfile: .mac, odeSteps: nil, odeMethod: .ab2,
             summary: "bf16 checkpoint (7.3 GB), everything resident, Mac caches"),
         YuE2ReferenceProfile(
             bits: .sixteen, kind: .lean, quant: .none, quantizeHead: false, precision: .bf16,
-            narCompute: .packed, compiledDecode: false, vaePrecision: .fp16, vaeCoreFrames: 256,
+            narCompute: .packed, vaePrecision: .fp16, vaeCoreFrames: 256,
             releaseWeightsBetweenStages: true, memoryProfile: .mac, odeSteps: nil, odeMethod: .ab2,
             summary: "bf16 checkpoint, stage-scoped residency, VAE tile 256 — Mac caches (mobile limits thrash a bf16 working set)"),
     ]
