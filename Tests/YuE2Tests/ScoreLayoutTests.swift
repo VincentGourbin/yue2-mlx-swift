@@ -118,12 +118,99 @@ struct ScoreLayoutTests {
         #expect(try ABCScore.trimming(instrumental, leadIn: 0, tail: 0) == instrumental)
     }
 
-    @Test func trimmingNeverDropsAGroupWithAnInlineField() throws {
+    @Test func aDroppedGroupHandsItsInlineFieldToTheNextKeptOne() throws {
+        // K:D written in the second intro group's Ins line: the group goes, the key stays.
         let abc = Self.planned.replacingOccurrences(
             of: "V: Ins\nD4z12|z8D2D2D4|D4z12|z8z2D2z4|", with: "V: Ins\nK:D\nD4z12|z8D2D2D4|D4z12|z8z2D2z4|")
         let short = try ABCScore.trimming(abc, leadIn: 4)
-        #expect(short.contains("K:D\nD4z12|z8D2D2D4|D4z12|z8z2D2z4|"))
-        #expect(try ABCScore(short).layout.firstSungBar == 8)
+        #expect(!short.contains("D4z12|z8D2D2D4|D4z12|z8z2D2z4|"))
+        #expect(short.contains("V: Ins\nK:D\nD4z12|z8D2D2D4|DDDDDDDDDDDDDDDD|"))
+        #expect(!short.contains("V: Vocal\nK:D"))
+        #expect(try ABCScore(short).layout.firstSungBar == 4)
+    }
+
+    /// The intro of the iPhone's plans for ASK Q20 (`s20261128124044`, 71 BPM): a 3/8 bar, then
+    /// four 4/4 bars, each group written with its own inline `M:` before the voice enters.
+    static let changingMeter = """
+        X:1
+        M:4/4
+        L:1/32
+        Q:1/4=71
+        K:Dm
+        % intro
+        V: Vocal
+        M:3/8
+        "Dm"z12|
+        V: Ins
+        M:3/8
+        F2E2D8-|
+        V: Vocal
+        M:4/4
+        "Dm"z32|"Dm"z32|"Dm"z32|"Dm"z32|
+        V: Ins
+        M:4/4
+        D16-D4z4D8|A24G4A4|B8A2G2A8F8G4-|G4E4F2E2D16-D4-|
+        V: Vocal
+        "Dm"z16D4D4A8|"Dm"A16z16|
+        V: Ins
+        D32|D32|
+
+        """
+
+    @Test func anIntroThatChangesMeterInlineGoesWhole() throws {
+        let original = try ABCScore.layout(of: Self.changingMeter)
+        #expect(original?.firstSungBar == 5)
+        let short = try ABCScore.trimming(Self.changingMeter, leadIn: 0, tail: 0)
+        #expect(!short.contains("M:3/8"))
+        // M:3/8 is undone by M:4/4, which is also the header's meter: nothing to write again.
+        #expect(!short.contains("V: Vocal\nM:"))
+        #expect(short.contains("% intro\nV: Vocal\n\"Dm\"z16D4D4A8|"))
+        let layout = try #require(ABCScore.layout(of: short))
+        #expect(layout.firstSungBar == 0)
+        #expect(layout.bars == 2)
+    }
+
+    @Test func aMeterStillInForceIsWrittenAgainInBothVoices() throws {
+        // Without the 4/4 group, the sung bars are read in 3/8: both voices get M:3/8 back.
+        let abc = """
+            X:1
+            M:4/4
+            L:1/32
+            Q:1/4=71
+            K:Dm
+            V: Vocal
+            M:3/8
+            "Dm"z12|"Dm"z12|
+            V: Ins
+            M:3/8
+            F2E2D8|D12|
+            V: Vocal
+            "Dm"z4D4A4|"Dm"z2[K:Ab]A10|
+            V: Ins
+            D12|D12|
+            V: Vocal
+            "Dm"z12|
+            V: Ins
+            [M:4/4]D12|
+
+            """
+        let short = try ABCScore.trimming(abc, leadIn: 0, tail: 0)
+        #expect(short.contains("V: Vocal\nM:3/8\n\"Dm\"z4D4A4|"))
+        #expect(short.contains("V: Ins\nM:3/8\nD12|D12|"))
+        // The tail's own fields have nothing after them to hold for.
+        #expect(!short.contains("[M:4/4]"))
+        let full = try ABCScore(abc), cut = try ABCScore(short)
+        #expect(cut.vocal.map(\.meter.0) == [3, 3])
+        #expect(cut.vocal.map(\.notes) == Array(full.vocal[2..<4]).map(\.notes))
+        #expect(cut.layout.firstSungBar == 0)
+    }
+
+    @Test func aKeyChangedInsideADroppedBarIsWrittenAgain() throws {
+        let abc = Self.planned.replacingOccurrences(
+            of: "V: Ins\nD4z12|z8D2D2D4|D4z12|z8z2D2z4|", with: "V: Ins\nD4z12|z8[K:F]D2D2D4|D4z12|z8z2D2z4|")
+        let short = try ABCScore.trimming(abc, leadIn: 0)
+        #expect(short.contains("V: Ins\nK:F\nG4z12|"))
+        #expect(!short.contains("V: Vocal\nK:F"))
     }
 
     @Test func trimmingNeverSplitsTheVoicesOfAGroup() throws {

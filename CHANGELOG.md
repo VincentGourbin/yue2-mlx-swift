@@ -2,6 +2,10 @@
 
 Published versions are squashed commits on `main`, merged through a pull request (the working history stays local); each version has a tag and a GitHub release.
 
+## 1.13.1 — 2026-11-29
+
+- **`trimming` drops intros that change meter inline** (ASK Q20): a group holding an inline field (`M:`, `K:`, `Q:`) was pinned, so `trimming(leadIn: 0)` kept a whole 3/8 + 4/4 intro (voice at 14-17 s on two iPhone plans). Such a group now goes like any other; when the first kept group after it would read another meter, key or tempo than in the full score, that voice gets the field written again as a line after its `V:` line (`[K:…]` inside a dropped bar included). A field the drop leaves unchanged writes nothing: on the Q20 intro the result starts on the sung bar (`firstSungBar` 0). Groups whose voices cover different bars are still never dropped.
+
 ## 1.13.0 — 2026-11-27
 
 - **Faster AR phases, same songs**: each step's network is submitted to the GPU before the host reads the previous token (deep pipeline), so the GPU no longer waits for sampling between two steps. On an M3 Max (70 s song, `8bit-lean`): semantic phase 115.3 → 125.5 tok/s (+8.8 %), score phase 108.8 → 117.2 tok/s (+7.8 %); −12 % per token in `4bit-lean`. Score tokens, semantic tokens, KV cache and latents are bit-identical to 1.12.2. Always on, no option. Not yet measured on an iPhone.

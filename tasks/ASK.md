@@ -604,3 +604,47 @@ Banc sur le Mac (`8bit-lean`, mêmes poids que l'iPhone), dossier `.local-runs/b
 - Également dans 1.12.2 : les issues de Simon Law.
   - #7 : les paroles chinoises et japonaises sont minutées caractère par caractère, le coréen syllabe par syllabe. Utile si l'app affiche du karaoké CJK.
   - #5 : sous `--reference`, une option écrite explicitement l'emporte sur le profil. Cela ne concerne que la CLI, pas l'app.
+
+## ASK — équipe framework, Q20 : `trimming(leadIn: 0)` garde toute une intro qui change de mesure en ligne — 2026-11-29
+- **Contexte.** Les formats jingle et vidéo courte de l'app commencent sur la voix. L'app coupe le plan libre avec `ABCScore.trimming(abc, leadIn: 0, tail: 0)`, puis le rend comme partition imposée. Pour une vidéo courte, elle y remet ensuite le dernier groupe du plan, sa fin écrite (jugée bonne par Vincent le 2026-11-27).
+- **Constat sur l'iPhone** (moteur 1.13.0, `8bit-lean`, chansons `s20261128124044` et `s20261128131857`, ballade médiévale à 71 BPM puis sa version jazz à 83 BPM). La voix entre à 17 s et 14 s. L'intro du plan s'écrit ainsi (le haut de la partition, sans paroles) :
+
+  ```
+  M:4/4
+  L:1/32
+  % intro
+  V: Vocal
+  M:3/8
+  "Dm"z12|
+  V: Ins
+  M:3/8
+  F2E2D8-|
+  V: Vocal
+  M:4/4
+  "Dm"z32|"Dm"z32|"Dm"z32|"Dm"z32|
+  V: Ins
+  M:4/4
+  D16-D4z4D8|A24G4A4|B8A2G2A8F8G4-|G4E4F2E2D16-D4-|
+  V: Vocal
+  "Dm"z16D4D4A8-|
+  ...
+  ```
+
+  Les deux premiers groupes portent un champ `M:` en ligne, donc `trimming` les épingle (« never dropped »). Il reste 5 mesures avant la voix (une de 3/8, quatre de 4/4), soit environ 17 s à 71 BPM. Sur les plans de « Blue Key » (sans champ en ligne), la même coupe donne une voix à 1,6 s.
+- **Question.** Lorsqu'un groupe épinglé se trouve avant la voix (ou après, pour `tail`), le moteur pourrait-il le retirer quand même, sans fausser le reste ? Par exemple :
+  - (a) retirer un groupe dont le champ en ligne n'a plus d'effet sur ce qui reste, parce que le groupe gardé suivant redonne le même champ ou que l'en-tête vaut déjà ce champ (ici `M:3/8` est annulé par `M:4/4`, qui est aussi la mesure de l'en-tête) ;
+  - (b) sinon, reporter le dernier état des champs (`M:`, `K:`, `Q:`) sur le premier groupe gardé, pour que le groupe puisse partir.
+
+  Les voix ne doivent jamais se décaler l'une par rapport à l'autre, comme aujourd'hui.
+- **Côté app.** Rien à changer si la réponse passe par `trimming`, puisque l'app l'appelle déjà avec `leadIn: 0`. Pour vérifier, `ABCScore.layout(of:)` sur le résultat devrait donner `firstSungBar` 0 ou 1 sur l'intro ci-dessus.
+
+### Réponse (2026-11-29, moteur 1.13.1)
+- **(a) et (b) faits, dans `trimming` lui-même** : rien à changer côté app, l'appel `trimming(abc, leadIn: 0, tail: 0)` suffit.
+  - Un groupe avec un champ en ligne n'est plus épinglé : il part comme les autres.
+  - Le moteur suit, voix par voix, la valeur de `M:`, `K:` et `Q:` dans la partition complète et dans la partition coupée. Les champs écrits en ligne comptent, comme ceux de `[K:…]` dans une mesure.
+  - Si le premier groupe gardé lirait une autre valeur que dans la partition complète, le champ est réécrit sur une ligne juste après le `V:` de cette voix. C'est la forme qu'emploie déjà le planificateur. Si le groupe pose lui-même ce champ avant sa première mesure, rien n'est ajouté.
+  - Sur l'intro de la question, `M:3/8` est annulé par `M:4/4`, qui est aussi la mesure de l'en-tête : rien n'est réécrit. Le résultat commence sur la mesure chantée, avec `firstSungBar` à 0 (test `anIntroThatChangesMeterInlineGoesWhole`).
+  - Côté `tail`, les champs des groupes retirés n'ont plus rien après eux et disparaissent avec eux.
+  - Inchangé : un groupe dont les deux voix ne couvrent pas les mêmes mesures n'est jamais retiré, et les voix ne se décalent jamais.
+- **Non vérifié à l'écoute** : je n'ai pas rendu de partition coupée sur le Mac. Dans le cas de la question, aucun champ n'est réécrit, et la coupe donne la même forme que sur les plans de « Blue Key », qui chantent déjà. Le cas où un champ est réécrit (une mesure 3/8 encore en vigueur au moment où la voix entre) n'a été testé que sur la lecture de la partition.
+- À épingler : `Scripts/pin-engine.sh v1.13.1` une fois la version publiée.

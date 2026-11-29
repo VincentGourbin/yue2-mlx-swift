@@ -70,11 +70,15 @@ extension ABCScore {
     /// after its last one, by dropping whole groups (a `V: Vocal` line and the lines up to the
     /// next one) as written: no bar is re-spelled, so the result stays in the planner's dialect.
     /// The lead-in keeps its last groups (those leading into the voice), the tail its first ones;
-    /// a `% label` left without groups goes too. A group holding an inline field (`M:`, `K:`, `Q:`),
-    /// or whose two voices do not cover the same bars (an `Ins` line before its `Vocal` one, a
-    /// voice missing), is never dropped: the lead-in or tail may then stay longer, the voices never
-    /// shift against each other. A score that never sings comes back unchanged. A last line cut by
-    /// the ABC token cap is dropped.
+    /// a `% label` left without groups goes too. A dropped group's inline fields (`M:`, `K:`, `Q:`,
+    /// as a line or `[K:…]` inside a bar) still hold where the music goes on: when the first group
+    /// kept after it would read another value than in the full score, that voice gets the field
+    /// written again as a line right after its `V:` line (ASK Q20). A field the drop leaves
+    /// unchanged (`M:3/8` undone by `M:4/4`, the header's meter) writes nothing. A group whose two
+    /// voices do not cover the same bars (an `Ins` line before its `Vocal` one, a voice missing) is
+    /// never dropped: the lead-in or tail may then stay longer, the voices never shift against each
+    /// other. A score that never sings comes back unchanged. A last line cut by the ABC token cap is
+    /// dropped.
     ///
     /// The planner writes groups of four bars: `leadIn: 4` leaves a one-group intro, `leadIn: 2`
     /// none unless a group is that short. Render the result as an imposed score (`request.abc`).
@@ -103,12 +107,8 @@ extension ABCScore {
             let music = item.lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
             guard !music.isEmpty else { continue }
             let score = try ABCScore(head + music.joined(separator: "\n") + "\n")
-            let inline = music.contains {
-                let t = $0.trimmingCharacters(in: .whitespaces)
-                return t.count >= 2 && t.dropFirst().first == ":" && t.first.map { $0.isUppercase && $0 != "V" } == true
-            }
             groups.append((k, max(score.vocal.count, score.ins.count), !sounding(score.vocal).isEmpty,
-                           inline || score.vocal.count != score.ins.count))
+                           score.vocal.count != score.ins.count))
         }
         guard let first = groups.firstIndex(where: \.sings), let last = groups.lastIndex(where: \.sings) else { return abc }
         // Walking away from the voice, the group that crosses the budget goes, and every one beyond.
@@ -125,16 +125,92 @@ extension ABCScore {
         if let leadIn { drop(Array((0..<first).reversed()), budget: max(0, leadIn)) }
         if let tail { drop(Array((last + 1)..<groups.count), budget: max(0, tail)) }
         guard !dropped.isEmpty else { return abc }
+        // Field values per voice, as the full score reads them and as the output does.
+        let headerFields = Self.fieldValues(in: header)
+        var original: [String: [Character: String]] = [:], written: [String: [Character: String]] = [:]
         var out = header
-        for (k, item) in items.enumerated() where !dropped.contains(k) {
+        for (k, item) in items.enumerated() {
             if item.label != nil {
+                guard !dropped.contains(k) else { continue }
                 // A label survives only if one of its groups does.
                 let next = items[(k + 1)...].firstIndex { $0.label != nil } ?? items.count
                 guard ((k + 1)..<next).contains(where: { !dropped.contains($0) }) else { continue }
+                out.append(item.label!)
+                continue
             }
-            out += item.label.map { [$0] } ?? item.lines
+            let keep = !dropped.contains(k)
+            var voice = ""
+            for (n, line) in item.lines.enumerated() {
+                let t = line.trimmingCharacters(in: .whitespaces)
+                if t.hasPrefix("V:") {
+                    voice = t.dropFirst(2).trimmingCharacters(in: .whitespaces).split(separator: " ").first.map(String.init) ?? ""
+                    if original[voice] == nil { original[voice] = headerFields }
+                    if written[voice] == nil { written[voice] = headerFields }
+                    guard keep else { continue }
+                    out.append(line)
+                    // Fields this voice sets itself before its first bar need no restoring.
+                    let own = Set(item.lines[(n + 1)...].prefix { Self.fieldLine($0) != nil }.compactMap { Self.fieldLine($0)?.0 })
+                    for field in Self.carriedFields where !own.contains(field) {
+                        if let value = original[voice]?[field], value != written[voice]?[field] {
+                            out.append("\(field):\(value)")
+                            written[voice]![field] = value
+                        }
+                    }
+                    continue
+                }
+                for (field, value) in Self.fieldUpdates(in: line) {
+                    original[voice, default: headerFields][field] = value
+                    if keep { written[voice, default: headerFields][field] = value }
+                }
+                if keep { out.append(line) }
+            }
         }
         let text = out.joined(separator: "\n")
         return abc.hasSuffix("\n") && !text.hasSuffix("\n") ? text + "\n" : text
+    }
+
+    /// The fields a dropped group can leave in force: meter, key, tempo (`L:` is refused inline).
+    static let carriedFields: [Character] = ["M", "K", "Q"]
+
+    /// `M:3/8` → ("M", "3/8"); `nil` for music, comments and `V:` lines.
+    static func fieldLine(_ line: String) -> (Character, String)? {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        guard t.count >= 2, t.dropFirst().first == ":", let f = t.first, f.isUppercase, f != "V" else { return nil }
+        return (f, t.dropFirst(2).trimmingCharacters(in: .whitespaces))
+    }
+
+    /// The carried fields a line sets, in order, as the parser reads them: a field line, or
+    /// `[K:…]` / `[M:…]` / `[Q:…]` inside a bar; an unreadable meter or key changes nothing.
+    static func fieldUpdates(in line: String) -> [(Character, String)] {
+        var found: [(Character, String)] = []
+        if let field = fieldLine(line) {
+            found = [field]
+        } else {
+            var rest = Substring(line)
+            while let open = rest.firstIndex(of: "[") {
+                let after = rest[rest.index(after: open)...]
+                guard let close = after.firstIndex(of: "]") else { break }
+                let inside = after[..<close]
+                if inside.count >= 2, inside.dropFirst().first == ":", let f = inside.first {
+                    found.append((f, inside.dropFirst(2).trimmingCharacters(in: .whitespaces)))
+                }
+                rest = after[after.index(after: close)...]
+            }
+        }
+        return found.filter { field, value in
+            switch field {
+            case "M": return value.split(separator: "/").compactMap { Int($0) }.count == 2
+            case "K": return (try? keyAccidentals(value)) != nil
+            case "Q": return !value.isEmpty
+            default: return false
+            }
+        }
+    }
+
+    /// The header's meter, key and tempo, the values every voice starts from.
+    static func fieldValues(in header: [String]) -> [Character: String] {
+        var values: [Character: String] = [:]
+        for line in header { for (f, v) in fieldUpdates(in: line) { values[f] = v } }
+        return values
     }
 }
