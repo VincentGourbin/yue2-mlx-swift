@@ -1,6 +1,6 @@
 # `YuE2Core` Swift API
 
-Everything below is `public`, documented in the code (doc comments) and covered by tests. Package `YuE2Swift`, product `YuE2Core`; pinned dependencies (`mlx-swift` 0.31.6 exact, `swift-mlx-profiler` ≥ 1.5). macOS 15+ / iOS 27+, Swift 6, strict concurrency.
+Everything below is `public`, documented in the code (doc comments) and covered by tests. Package `YuE2Swift`, product `YuE2Core`; pinned dependencies (`mlx-swift` 0.33.0 exact, `swift-mlx-profiler` ≥ 1.5). macOS 15+ / iOS 27+, Swift 6, strict concurrency.
 
 ```swift
 dependencies: [.package(url: "https://github.com/VincentGourbin/yue2-mlx-swift", exact: "1.0.0")]
@@ -205,7 +205,6 @@ YuE2MemoryManager.configure(for: .ar | .nar | .vae | .load)
 YuE2MemoryManager.mobileLimitsMB()         // cache ≈ 1 GB, threshold = available − 1.25 GB
 YuE2ExecutionPolicy.narCompute             // .packed | .dequantized
 YuE2ExecutionPolicy.evalPerLayer           // mobile default
-YuE2ExecutionPolicy.compiledDecode         // off, measured without gain
 let sampler = FootprintSampler(); sampler.start(); …; sampler.stop(); sampler.peakMB; sampler.mlxActivePeakMB
 ```
 
@@ -214,7 +213,7 @@ let sampler = FootprintSampler(); sampler.start(); …; sampler.stop(); sampler.
 ## Reference profiles
 
 ```swift
-public struct YuE2ReferenceProfile { id, bits, kind, quant, quantizeHead, precision, narCompute, compiledDecode,
+public struct YuE2ReferenceProfile { id, bits, kind, quant, quantizeHead, precision, narCompute,
     vaePrecision, vaeCoreFrames, releaseWeightsBetweenStages, memoryProfile, odeSteps, summary
     static let all: [YuE2ReferenceProfile]; static func named(_:) -> YuE2ReferenceProfile?; func applyGlobalPolicy() }
 ```

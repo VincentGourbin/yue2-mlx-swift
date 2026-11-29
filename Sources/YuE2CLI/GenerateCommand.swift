@@ -67,8 +67,6 @@ struct GenerateCommand: AsyncParsableCommand {
     @Option(name: .long, help: "NAR projections during the solve: packed (quantizedMatmul, default) or dequantized (bf16 GEMM, +1.4 GB for an 8-bit NAR, faster on Mac).")
     var narCompute: YuE2ExecutionPolicy.NARCompute?
 
-    @Flag(name: .long, help: "Compile the per-layer math of single-token AR steps (dispatch-bound decode).")
-    var compiledDecode: Bool = false
 
     @Flag(name: .long, help: "Instrumental song (upstream recipe): plan a score (section tags as lyrics when none are given), move the Vocal melody to Ins, render it with a \"no vocals\" style and a negative CFG branch on voice tags; SheetSage2 then checks the render for a voice and re-rolls the seed if it hears one.")
     var instrumental = false
@@ -79,7 +77,7 @@ struct GenerateCommand: AsyncParsableCommand {
     @Option(name: .long, help: "With --instrumental: extra renders (next seeds) when SheetSage2 hears a voice; 0 skips the check.")
     var instrumentalRetries: Int = 2
 
-    @Option(name: .long, help: "One of the seven reference configurations (4bit-fast, 4bit-lean, 4bit-tiny, 8bit-fast, 8bit-lean, 16bit-fast, 16bit-lean); sets quant, precision, NAR compute and schedule, VAE, residency and memory profile — `yue2 references` lists them. A flag written explicitly (--quant, --quant-head, --precision, --vae-precision, --vae-core-frames, --release-weights-between-stages, --ode-steps, --ode-method, --nar-compute, --compiled-decode) wins and is reported.")
+    @Option(name: .long, help: "One of the seven reference configurations (4bit-fast, 4bit-lean, 4bit-tiny, 8bit-fast, 8bit-lean, 16bit-fast, 16bit-lean); sets quant, precision, NAR compute and schedule, VAE, residency and memory profile — `yue2 references` lists them. A flag written explicitly (--quant, --quant-head, --precision, --vae-precision, --vae-core-frames, --release-weights-between-stages, --ode-steps, --ode-method, --nar-compute) wins and is reported.")
     var reference: String?
 
     func run() async throws {
@@ -111,7 +109,6 @@ struct GenerateCommand: AsyncParsableCommand {
         YuE2MemoryManager.configure(for: .ar)
         profilingSession?.beginPhase("1. Model Loading", category: .modelLoad)
         if let narCompute { YuE2ExecutionPolicy.narCompute = narCompute }
-        if compiledDecode { YuE2ExecutionPolicy.compiledDecode = true }
         let releaseWeights = releaseFlag || (reference == nil && YuE2MemoryManager.profile == .mobile)
         let session = try await ModelSession.load(
             modelsDir: modelsDir, quant: quant, quantizeHead: quantHead,

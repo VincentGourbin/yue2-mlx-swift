@@ -16,7 +16,7 @@ struct ReferencesCommand: ParsableCommand {
             print(
                 "\(p.id.padding(toLength: 11, withPad: " ", startingAt: 0)) quant=\(p.quant.rawValue)"
                     + (p.quantizeHead ? "+head" : "") + " precision=\(p.precision.rawValue)"
-                    + " nar=\(p.narCompute.rawValue) compiled=\(p.compiledDecode) vae=\(p.vaePrecision == .fp16 ? "fp16" : "fp32")/\(p.vaeCoreFrames)"
+                    + " nar=\(p.narCompute.rawValue) vae=\(p.vaePrecision == .fp16 ? "fp16" : "fp32")/\(p.vaeCoreFrames)"
                     + " residency=\(p.releaseWeightsBetweenStages ? "stage" : "all") memory=\(p.memoryProfile == .mobile ? "mobile" : "mac")"
                     + " ode=\(p.odeMethod.rawValue)/\(p.odeSteps.map(String.init) ?? "32")"
                     + (p.mobileLimitsMB.map { " cache=\($0.cache)MB threshold=\($0.limit)MB" } ?? ""))
