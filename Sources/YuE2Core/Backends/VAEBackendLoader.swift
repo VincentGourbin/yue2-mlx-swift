@@ -31,7 +31,7 @@ public func loadVAEBackend(
         return try YuE2VAE.load(directory: directory, precision: precision)
 
     case .coreaiGPU, .coreaiANE:
-        #if canImport(CoreAI)
+        #if canImport(CoreAI) && arch(arm64)
         guard #available(macOS 27.0, iOS 27.0, *) else {
             throw YuE2Error.backendUnavailable("Core AI requires macOS 27 / iOS 27 or later")
         }

@@ -2,6 +2,10 @@
 
 Published versions are squashed commits on `main`, merged through a pull request (the working history stays local); each version has a tag and a GitHub release.
 
+## 1.14.1 — 2026-12-25
+
+- **Builds for both Mac architectures**: the Core AI code (VAE and NAR backends, `NDArrayBridge`) is compiled under `#if canImport(CoreAI) && arch(arm64)`, so an app built as a universal binary (x86_64 slice) compiles again. Core AI needs macOS/iOS 27, which runs on Apple silicon only: nothing changes on arm64, the MLX path stays the x86_64 fallback as on any OS below 27.
+
 ## 1.14.0 — 2026-11-29
 
 - **mlx-swift 0.33.0** (was 0.31.6, still pinned `exact`). Same speed and memory on an M3 Max (city_lights, 1 750 semantic tokens, A/B/B/A with cool-down, two disturbed runs discarded): semantic phase `4bit-lean` 182.5 → 180.9 tok/s, `8bit-lean` 124.4 → 124.9, `16bit-fast` 78.1 → 78.3; NAR and peaks unchanged within ±2 %. **Songs change at equal seed**: the AR path draws differently (another score and other semantic tokens from the same seed), the NAR and VAE stay bit-identical on identical input. On the Q17 a cover (verse after a rest), 4 seeds per profile under Whisper: `8bit-lean` keeps its verse 3/4 (0.31.6: 4/4), `4bit-lean` 3/4 (0.31.6: none cleanly) — other draws, no clear shift either way. The −30 % on quantized decode reported upstream (mlx-swift #521) does not show on the Mac; to check on an iPhone.
