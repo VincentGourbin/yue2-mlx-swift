@@ -9,7 +9,7 @@
 // below, which the prior session (blocked in `tasks/ASK.md`) had only been able to reconstruct
 // by demangling exported symbols.
 
-#if canImport(CoreAI)
+#if canImport(CoreAI) && arch(arm64)
 import CoreAI
 import Foundation
 import MLX

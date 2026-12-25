@@ -1,7 +1,7 @@
 // CoreAIVAEDecoder.swift - VAE decoder inference via Core AI (GPU/Neural Engine), T-6.3 (E3)
 // Copyright 2026 Vincent Gourbin
 
-#if canImport(CoreAI)
+#if canImport(CoreAI) && arch(arm64)
 import CoreAI
 import Foundation
 import MLX
